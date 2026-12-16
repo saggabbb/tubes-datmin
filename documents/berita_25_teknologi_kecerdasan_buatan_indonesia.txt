@@ -1,0 +1,3 @@
+Riset Kecerdasan Buatan Bahasa Indonesia Kembangkan Model Pemrosesan Teks
+
+Konsorsium peneliti universitas dan perusahaan rintisan lokal merilis model pemrosesan bahasa alami yang dioptimalkan khusus untuk bahasa Indonesia dan bahasa daerah. Teknologi kecerdasan buatan ini mampu meringkas dokumen berita, menerjemahkan naskah resmi, serta membantu klasifikasi arsip pemerintahan secara otomatis.
