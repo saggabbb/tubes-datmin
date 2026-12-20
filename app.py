@@ -26,7 +26,6 @@ from modules.preprocessing import (
 from modules.similarity import (
     evaluate_precision_recall,
     rank_documents,
-    rank_tfidf_cosine,
 )
 from modules.utils import load_or_build_index
 
@@ -490,55 +489,9 @@ def main() -> None:
                     except (FileReadError, FileNotFoundError):
                         pass
 
-    # ==================== 9. PANEL PERBANDINGAN (OPSIONAL) ====================
+    # ==================== 9. PANEL EVALUASI (OPSIONAL) ====================
     st.divider()
-    st.subheader("9. Perbandingan BM25 vs TF-IDF Cosine Similarity")
-    with st.expander("Lihat Perbandingan Ranking BM25 vs TF-IDF Cosine Similarity", expanded=False):
-        tfidf_ranked = rank_tfidf_cosine(
-            query_tokens=query_tokens,
-            inverted_index=inverted_index,
-            doc_lengths=doc_lengths,
-        )
-        bm25_rank_map = {fname: (idx + 1, score) for idx, (fname, score) in enumerate(ranked)}
-        tfidf_rank_map = {fname: (idx + 1, score) for idx, (fname, score) in enumerate(tfidf_ranked)}
-
-        col_bm, col_tf = st.columns(2)
-        with col_bm:
-            st.markdown(f"**Top-{top_n} BM25**")
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Rank": idx,
-                            "Dokumen": fname,
-                            "Skor BM25": round(score, 6),
-                            "Rank TF-IDF": tfidf_rank_map[fname][0],
-                        }
-                        for idx, (fname, score) in enumerate(ranked[:top_n], start=1)
-                    ]
-                ),
-                hide_index=True,
-            )
-        with col_tf:
-            st.markdown(f"**Top-{top_n} TF-IDF Cosine**")
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Rank": idx,
-                            "Dokumen": fname,
-                            "Skor Cosine": round(score, 6),
-                            "Rank BM25": bm25_rank_map[fname][0],
-                        }
-                        for idx, (fname, score) in enumerate(tfidf_ranked[:top_n], start=1)
-                    ]
-                ),
-                hide_index=True,
-            )
-
-    # ==================== 10. PANEL EVALUASI (OPSIONAL) ====================
-    st.divider()
-    st.subheader("10. Evaluasi Performa (Precision & Recall)")
+    st.subheader("9. Evaluasi Performa BM25 (Precision & Recall)")
     with st.expander("Evaluasi Precision@K dan Recall@K dengan Ground Truth Manual", expanded=False):
         all_indexed_docs = sorted(doc_lengths.keys())
         relevant_docs = st.multiselect(
@@ -558,13 +511,10 @@ def main() -> None:
         if relevant_docs:
             if eval_mode.startswith("Seluruh"):
                 bm25_retrieved = [fname for fname, _ in ranked[:top_n]]
-                tfidf_retrieved = [fname for fname, _ in tfidf_ranked[:top_n]]
             else:
                 bm25_retrieved = [fname for fname, score in ranked[:top_n] if score > 0.0]
-                tfidf_retrieved = [fname for fname, score in tfidf_ranked[:top_n] if score > 0.0]
 
             bm25_eval = evaluate_precision_recall(bm25_retrieved, relevant_docs)
-            tfidf_eval = evaluate_precision_recall(tfidf_retrieved, relevant_docs)
 
             eval_df = pd.DataFrame(
                 [
@@ -575,14 +525,6 @@ def main() -> None:
                         "True Positive": bm25_eval["tp"],
                         "Precision": round(float(bm25_eval["precision"]), 4),
                         "Recall": round(float(bm25_eval["recall"]), 4),
-                    },
-                    {
-                        "Metode": "TF-IDF Cosine",
-                        "Terambil": tfidf_eval["retrieved_count"],
-                        "Relevan (Ground Truth)": tfidf_eval["relevant_count"],
-                        "True Positive": tfidf_eval["tp"],
-                        "Precision": round(float(tfidf_eval["precision"]), 4),
-                        "Recall": round(float(tfidf_eval["recall"]), 4),
                     },
                 ]
             )

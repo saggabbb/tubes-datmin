@@ -106,16 +106,7 @@ def test_streamlit_ui_search_and_slider_interaction(tmp_path, monkeypatch) -> No
     assert ranking_df.iloc[0]["Skor BM25"] > 0
     assert any("ekonomi_digital_umkm_ekspor" in name for name in ranking_df["Nama Dokumen"].head(3))
 
-    # Verify optional comparison panel (Section 9) also rendered TF-IDF comparison table
-    tfidf_dfs = [
-        df.value
-        for df in at.dataframe
-        if list(df.value.columns) == ["Rank", "Dokumen", "Skor Cosine", "Rank BM25"]
-    ]
-    assert len(tfidf_dfs) == 1
-    assert tfidf_dfs[0].iloc[0]["Skor Cosine"] > 0
-
-    # Verify optional evaluation panel (Section 10) computes Precision & Recall
+    # Verify optional evaluation panel computes BM25 Precision & Recall
     gt_target = ranking_df.iloc[0]["Nama Dokumen"]
     at.multiselect(key="ground_truth_docs").set_value([gt_target]).run()
     assert not at.exception
@@ -126,6 +117,8 @@ def test_streamlit_ui_search_and_slider_interaction(tmp_path, monkeypatch) -> No
         == ["Metode", "Terambil", "Relevan (Ground Truth)", "True Positive", "Precision", "Recall"]
     ]
     assert len(eval_dfs) == 1
+    assert len(eval_dfs[0]) == 1
+    assert eval_dfs[0].iloc[0]["Metode"] == "BM25"
     assert eval_dfs[0].iloc[0]["True Positive"] == 1
     assert eval_dfs[0].iloc[0]["Recall"] == 1.0
 

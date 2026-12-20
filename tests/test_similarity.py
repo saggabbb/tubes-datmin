@@ -14,7 +14,6 @@ from modules.similarity import (
     compute_idf,
     evaluate_precision_recall,
     rank_documents,
-    rank_tfidf_cosine,
 )
 
 
@@ -140,17 +139,7 @@ def test_bm25_empty_doc_empty_corpus_and_empty_query() -> None:
     assert rank_documents(["ekonomi"], {}, {}, {}, 0.0, 1.5, 0.75) == []
 
 
-def test_tfidf_cosine_and_precision_recall(small_corpus_tokens) -> None:
-    inv = build_inverted_index(small_corpus_tokens)
-    doc_lengths = compute_doc_lengths(small_corpus_tokens)
-
-    tfidf_ranked = rank_tfidf_cosine(["ekonomi", "digital"], inv, doc_lengths)
-    assert [name for name, _ in tfidf_ranked] == ["d1.txt", "d2.txt", "d3.txt"]
-    assert 0.0 < tfidf_ranked[1][1] < tfidf_ranked[0][1] <= 1.0
-    assert tfidf_ranked[2][1] == 0.0
-    assert rank_tfidf_cosine([], inv, doc_lengths)[0][1] == 0.0
-    assert rank_tfidf_cosine(["ekonomi"], {}, {}) == []
-
+def test_precision_recall_evaluation() -> None:
     metrics = evaluate_precision_recall(["d1.txt", "d2.txt", "d3.txt"], ["d1.txt", "d4.txt"])
     assert metrics["tp"] == 1
     assert metrics["precision"] == pytest.approx(1.0 / 3.0)

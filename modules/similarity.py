@@ -130,68 +130,6 @@ def rank_documents(
     return results
 
 
-def rank_tfidf_cosine(
-    query_tokens: List[str],
-    inverted_index: Dict[str, Dict[str, int]],
-    doc_lengths: Dict[str, int],
-) -> List[Tuple[str, float]]:
-    """Compute TF-IDF Cosine Similarity ranking (optional comparison feature).
-
-    Uses smooth IDF: ln((N + 1) / (df + 1)) + 1.0 and L2-normalized document/query vectors.
-    """
-    total_docs = len(doc_lengths)
-    if total_docs == 0 or not query_tokens:
-        return [(filename, 0.0) for filename in sorted(doc_lengths)]
-
-    tfidf_idf: Dict[str, float] = {}
-    doc_sq_norms: Dict[str, float] = {filename: 0.0 for filename in doc_lengths}
-
-    for term, postings in inverted_index.items():
-        df = sum(1 for freq in postings.values() if freq > 0)
-        if df == 0:
-            continue
-        term_idf = math.log((total_docs + 1.0) / (df + 1.0)) + 1.0
-        tfidf_idf[term] = term_idf
-        for fname, freq in postings.items():
-            if freq > 0 and fname in doc_sq_norms:
-                weight = freq * term_idf
-                doc_sq_norms[fname] += weight * weight
-
-    oov_idf = math.log(total_docs + 1.0) + 1.0
-    query_counts = Counter(query_tokens)
-    query_weights: Dict[str, float] = {}
-    query_sq_norm = 0.0
-    for term, qtf in query_counts.items():
-        w = qtf * tfidf_idf.get(term, oov_idf)
-        query_weights[term] = w
-        query_sq_norm += w * w
-
-    query_norm = math.sqrt(query_sq_norm)
-    if query_norm == 0.0:
-        return [(filename, 0.0) for filename in sorted(doc_lengths)]
-
-    dot_products: Dict[str, float] = {filename: 0.0 for filename in doc_lengths}
-    for term, q_weight in query_weights.items():
-        term_idf = tfidf_idf.get(term)
-        if term_idf is None:
-            continue
-        for fname, freq in inverted_index.get(term, {}).items():
-            if freq > 0 and fname in dot_products:
-                dot_products[fname] += q_weight * (freq * term_idf)
-
-    results: List[Tuple[str, float]] = []
-    for fname in doc_lengths:
-        doc_norm = math.sqrt(doc_sq_norms[fname])
-        if doc_norm == 0.0:
-            score = 0.0
-        else:
-            score = dot_products[fname] / (query_norm * doc_norm)
-        results.append((fname, float(score)))
-
-    results.sort(key=lambda item: (-item[1], item[0]))
-    return results
-
-
 def evaluate_precision_recall(
     retrieved_docs: List[str],
     relevant_docs: Iterable[str],
