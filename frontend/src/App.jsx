@@ -14,6 +14,9 @@ import Header from './components/Header.jsx';
 import SearchSection from './components/SearchSection.jsx';
 
 export default function App() {
+  // Active tab supaya tampilan lebih ringan & nggak numpuk ke bawah
+  const [activeTab, setActiveTab] = useState('search');
+
   // Backend health
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState(null);
@@ -85,7 +88,6 @@ export default function App() {
     }
   }, []);
 
-  // Initial boot: health + default corpus
   useEffect(() => {
     let active = true;
     fetchHealth()
@@ -107,7 +109,6 @@ export default function App() {
     };
   }, [loadCorpus]);
 
-  // Fetch preprocessing details when corpus selected file changes
   useEffect(() => {
     if (sourceMode !== 'corpus' || !selectedFilename || !corpus || corpus.total_docs === 0) {
       return;
@@ -135,7 +136,6 @@ export default function App() {
     };
   }, [sourceMode, selectedFilename, activeFolder, corpus]);
 
-  // Clear active query if user empties the input box
   const handleQueryInputChange = (value) => {
     setQueryInput(value);
     if (!value.trim()) {
@@ -146,7 +146,6 @@ export default function App() {
     }
   };
 
-  // Run search whenever activeQuery or BM25 parameters change (light debounce for slider drag)
   useEffect(() => {
     if (!activeQuery || !corpus || corpus.total_docs === 0) {
       return;
@@ -180,7 +179,6 @@ export default function App() {
     };
   }, [activeQuery, activeFolder, k1, b, topN, corpus]);
 
-  // Run Precision/Recall evaluation when ground truth changes
   useEffect(() => {
     if (
       !activeQuery ||
@@ -229,6 +227,7 @@ export default function App() {
     try {
       const data = await uploadDocumentForPreprocess(file);
       setUploadDocData(data);
+      setActiveTab('preprocess');
     } catch (err) {
       setUploadDocData(null);
       setUploadError(err.message);
@@ -240,8 +239,8 @@ export default function App() {
   const handleInspectFromSearch = (filename) => {
     setSourceMode('corpus');
     setSelectedFilename(filename);
-    const el = document.getElementById('preprocessing');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    setActiveTab('preprocess');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleToggleRelevantDoc = (fname) => {
@@ -256,29 +255,69 @@ export default function App() {
   const activeDocLoading = sourceMode === 'upload' ? uploadLoading : corpusDocLoading;
   const activeDocError = sourceMode === 'upload' ? uploadError : corpusDocError;
 
+  const hasCorpus = Boolean(corpus && corpus.total_docs > 0);
+
   return (
     <>
       <Header health={health} healthError={healthError} corpus={corpus} />
 
       <main className="app-container">
-        <CorpusPanel
-          folderInput={folderInput}
-          onFolderInputChange={setFolderInput}
-          onLoadCorpus={loadCorpus}
-          corpus={corpus}
-          corpusLoading={corpusLoading}
-          corpusError={corpusError}
-          sourceMode={sourceMode}
-          onSourceModeChange={setSourceMode}
-          selectedFilename={selectedFilename}
-          onSelectFilename={setSelectedFilename}
-          onUploadFile={handleUploadFile}
-          uploadLoading={uploadLoading}
-          uploadError={uploadError}
-          uploadedFilename={uploadDocData?.filename || ''}
-        />
+        <nav className="app-tabs" aria-label="Menu utama">
+          <button
+            type="button"
+            className={`app-tab-btn ${activeTab === 'search' ? 'active' : ''}`}
+            onClick={() => setActiveTab('search')}
+          >
+            Pencarian
+          </button>
+          <button
+            type="button"
+            className={`app-tab-btn ${activeTab === 'corpus' ? 'active' : ''}`}
+            onClick={() => setActiveTab('corpus')}
+          >
+            Dokumen{corpus?.total_docs ? ` (${corpus.total_docs})` : ''}
+          </button>
+          <button
+            type="button"
+            className={`app-tab-btn ${activeTab === 'preprocess' ? 'active' : ''}`}
+            onClick={() => setActiveTab('preprocess')}
+          >
+            Preprocessing
+          </button>
+          {hasCorpus && (
+            <button
+              type="button"
+              className={`app-tab-btn ${activeTab === 'evaluate' ? 'active' : ''}`}
+              onClick={() => setActiveTab('evaluate')}
+            >
+              Evaluasi
+            </button>
+          )}
+        </nav>
 
-        {showInspector && (
+        {activeTab === 'corpus' && (
+          <CorpusPanel
+            folderInput={folderInput}
+            onFolderInputChange={setFolderInput}
+            onLoadCorpus={loadCorpus}
+            corpus={corpus}
+            corpusLoading={corpusLoading}
+            corpusError={corpusError}
+            sourceMode={sourceMode}
+            onSourceModeChange={setSourceMode}
+            selectedFilename={selectedFilename}
+            onSelectFilename={(fname) => {
+              setSelectedFilename(fname);
+              setActiveTab('preprocess');
+            }}
+            onUploadFile={handleUploadFile}
+            uploadLoading={uploadLoading}
+            uploadError={uploadError}
+            uploadedFilename={uploadDocData?.filename || ''}
+          />
+        )}
+
+        {activeTab === 'preprocess' && showInspector && (
           <DocumentInspector
             sourceMode={sourceMode}
             selectableFiles={selectableFiles}
@@ -290,41 +329,52 @@ export default function App() {
           />
         )}
 
-        {corpus && corpus.total_docs > 0 && (
-          <>
-            <SearchSection
-              corpus={corpus}
-              queryInput={queryInput}
-              onQueryInputChange={handleQueryInputChange}
-              onSubmitSearch={(q) => {
-                setRelevantDocs([]);
-                setActiveQuery(q);
-              }}
-              k1={k1}
-              onK1Change={setK1}
-              b={b}
-              onBChange={setB}
-              topN={topN}
-              onTopNChange={setTopN}
-              searchData={searchData}
-              searchLoading={searchLoading}
-              searchError={searchError}
-              onInspectDocument={handleInspectFromSearch}
-            />
+        {activeTab === 'search' && hasCorpus && (
+          <SearchSection
+            corpus={corpus}
+            queryInput={queryInput}
+            onQueryInputChange={handleQueryInputChange}
+            onSubmitSearch={(q) => {
+              setRelevantDocs([]);
+              setActiveQuery(q);
+            }}
+            k1={k1}
+            onK1Change={setK1}
+            b={b}
+            onBChange={setB}
+            topN={topN}
+            onTopNChange={setTopN}
+            searchData={searchData}
+            searchLoading={searchLoading}
+            searchError={searchError}
+            onInspectDocument={handleInspectFromSearch}
+          />
+        )}
 
-            <EvaluationPanel
-              corpus={corpus}
-              searchData={searchData}
-              relevantDocs={relevantDocs}
-              onToggleRelevantDoc={handleToggleRelevantDoc}
-              onClearRelevantDocs={() => setRelevantDocs([])}
-              positiveOnly={positiveOnly}
-              onPositiveOnlyChange={setPositiveOnly}
-              evalData={evalData}
-              evalLoading={evalLoading}
-              evalError={evalError}
-            />
-          </>
+        {activeTab === 'search' && !hasCorpus && (
+          <section className="section-card">
+            <h2 className="section-title">Memuat korpus dokumen...</h2>
+            <p className="section-desc">
+              {corpusError
+                ? `Gagal memuat folder: ${corpusError}`
+                : 'Jika belum muncul, buka tab Dokumen untuk memilih folder.'}
+            </p>
+          </section>
+        )}
+
+        {activeTab === 'evaluate' && hasCorpus && (
+          <EvaluationPanel
+            corpus={corpus}
+            searchData={searchData}
+            relevantDocs={relevantDocs}
+            onToggleRelevantDoc={handleToggleRelevantDoc}
+            onClearRelevantDocs={() => setRelevantDocs([])}
+            positiveOnly={positiveOnly}
+            onPositiveOnlyChange={setPositiveOnly}
+            evalData={evalData}
+            evalLoading={evalLoading}
+            evalError={evalError}
+          />
         )}
       </main>
     </>
